@@ -65,7 +65,9 @@ fun TransactionSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var title by remember { mutableStateOf(editing?.title ?: "") }
-    var amount by remember { mutableStateOf(if (editing != null) Money.toInput(editing.amountPaise) else "") }
+    var amount by remember {
+        mutableStateOf(if (editing != null) Money.toInput(kotlin.math.abs(editing.amountPaise)) else "")
+    }
     var isIncome by remember { mutableStateOf(editing?.amountPaise?.let { it > 0 } ?: false) }
     var category by remember { mutableStateOf(editing?.categoryId ?: Categories.OTHER) }
     var accountId by remember { mutableStateOf(editing?.accountId ?: state.accounts.firstOrNull()?.id) }

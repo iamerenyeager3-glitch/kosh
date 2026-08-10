@@ -27,11 +27,17 @@ class KoshRepository(private val db: KoshDatabase) {
     // ---- reactive preferences -------------------------------------------------
     val currency = MutableStateFlow("INR")
     val userName = MutableStateFlow("")
+    val themeMode = MutableStateFlow("system")
+    val accent = MutableStateFlow("emerald")
+    val onboarded = MutableStateFlow(false)
 
     suspend fun loadSettings() {
         val all = settings.getAll().associate { it.settingKey to it.value }
         currency.value = all[SettingKeys.CURRENCY] ?: "INR"
         userName.value = all[SettingKeys.USER_NAME] ?: ""
+        themeMode.value = all[SettingKeys.THEME_MODE] ?: "system"
+        accent.value = all[SettingKeys.ACCENT] ?: "emerald"
+        onboarded.value = all[SettingKeys.ONBOARDED] == "1"
     }
 
     suspend fun setCurrency(code: String) {
@@ -42,6 +48,21 @@ class KoshRepository(private val db: KoshDatabase) {
     suspend fun setUserName(name: String) {
         settings.upsert(Setting(SettingKeys.USER_NAME, name))
         userName.value = name
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        settings.upsert(Setting(SettingKeys.THEME_MODE, mode))
+        themeMode.value = mode
+    }
+
+    suspend fun setAccent(key: String) {
+        settings.upsert(Setting(SettingKeys.ACCENT, key))
+        accent.value = key
+    }
+
+    suspend fun markOnboarded() {
+        settings.upsert(Setting(SettingKeys.ONBOARDED, "1"))
+        onboarded.value = true
     }
 
     // ---- flows ----------------------------------------------------------------

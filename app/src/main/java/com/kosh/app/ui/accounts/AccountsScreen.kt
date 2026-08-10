@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,8 +61,6 @@ import com.kosh.app.ui.components.EmptyState
 import com.kosh.app.ui.components.KoshCard
 import com.kosh.app.ui.components.TrendChart
 import com.kosh.app.ui.koshRepository
-import com.kosh.app.ui.theme.Emerald
-import com.kosh.app.ui.theme.EmeraldDark
 import com.kosh.app.ui.theme.Negative
 import com.kosh.app.util.Money
 import com.kosh.app.util.TimeUtil
@@ -170,10 +170,12 @@ private fun NetWorthHero(state: AccountsUiState) {
         color = Color.Transparent,
         shadowElevation = 3.dp
     ) {
+        val heroFrom = MaterialTheme.colorScheme.primary
+        val heroTo = androidx.compose.ui.graphics.lerp(heroFrom, Color.Black, 0.28f)
         Box(
             Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(Emerald, EmeraldDark)))
+                .background(Brush.verticalGradient(listOf(heroFrom, heroTo)))
                 .padding(20.dp)
         ) {
             Column {
@@ -277,7 +279,7 @@ private fun AccountRow(account: Account, currency: String, dimmed: Boolean = fal
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AccountSheet(vm: AccountsViewModel, editing: Account?, onClose: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -303,7 +305,7 @@ private fun AccountSheet(vm: AccountsViewModel, editing: Account?, onClose: () -
             )
 
             Text("Type", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccountType.ALL.forEach { t ->
                     FilterChip(
                         selected = type == t,

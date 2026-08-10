@@ -141,6 +141,9 @@ data class Setting(
 object SettingKeys {
     const val CURRENCY = "currency"
     const val USER_NAME = "name"
+    const val THEME_MODE = "theme_mode"
+    const val ACCENT = "accent"
+    const val ONBOARDED = "onboarded"
 }
 
 /** Monthly income / expense / savings targets. */

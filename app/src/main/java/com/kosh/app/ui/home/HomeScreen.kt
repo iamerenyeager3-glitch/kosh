@@ -54,8 +54,6 @@ import com.kosh.app.ui.components.RowSpacer
 import com.kosh.app.ui.components.SectionHeader
 import com.kosh.app.ui.components.Sparkline
 import com.kosh.app.ui.components.TransactionRow
-import com.kosh.app.ui.theme.Emerald
-import com.kosh.app.ui.theme.EmeraldDark
 import com.kosh.app.ui.theme.Gold
 import com.kosh.app.ui.theme.Negative
 import com.kosh.app.ui.theme.Positive
@@ -199,10 +197,12 @@ private fun NetWorthCard(state: HomeUiState) {
         color = Color.Transparent,
         shadowElevation = 3.dp
     ) {
+        val heroFrom = MaterialTheme.colorScheme.primary
+        val heroTo = androidx.compose.ui.graphics.lerp(heroFrom, Color.Black, 0.28f)
         Box(
             Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(Emerald, EmeraldDark)))
+                .background(Brush.verticalGradient(listOf(heroFrom, heroTo)))
                 .padding(20.dp)
         ) {
             Column {

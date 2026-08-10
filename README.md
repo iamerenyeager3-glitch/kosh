@@ -31,6 +31,8 @@ sales. Your numbers never leave your phone.
 | 💬 **Ask Kosh** | A chat assistant that answers from *your* data — "How much did I spend on food this month?", "What's my net worth?", "Any double charges?" |
 | 🧠 **Learns your categories** | Correct a category once and Kosh remembers the merchant keyword for next time. |
 | 💾 **Backups** | One-tap JSON backup of everything, and restore on any device — perfect for phone changes. |
+| 🎨 **Themes** | Auto / Light / Dark mode plus 5 accent colours (Emerald, Gold, Indigo, Rose, Ocean) — everything recolours live. |
+| 👋 **First-run setup** | A friendly onboarding asks your name, currency, monthly targets and first account — all optional, editable later. |
 | 💱 **Multi-currency** | ₹, $, €, £ — Indian lakh/crore compact notation supported. |
 | 📤 **CSV export** | Export every transaction to a file, anytime. |
 | 🔒 **Private by design** | 100% offline. Works without internet, no permissions needed. |
@@ -66,7 +68,8 @@ Activity    → Searchable, filterable transaction journal (+ add/edit/delete, p
 Pots & plan → Savings pots (with linked transactions) + monthly targets
 Net worth   → Assets & liabilities + 6-month trend
 Analytics   → Donut, bars, daily spending, top merchants, net worth trend
-More        → Subscriptions (auto-add) · Insights · Settings (backup/restore, CSV, erase, About)
+More        → Subscriptions (auto-add) · Insights · Settings (themes, accent, backup/restore, CSV, erase, About)
+Onboarding  → First launch: name · currency · monthly targets · first account
 Ask Kosh    → Chat with your data (fully local, rule-based)
 ```
 

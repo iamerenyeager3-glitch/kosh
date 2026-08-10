@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -86,6 +86,7 @@ import com.kosh.app.ui.components.EmojiBadge
 import com.kosh.app.ui.components.EmptyState
 import com.kosh.app.ui.components.KoshCard
 import com.kosh.app.ui.koshRepository
+import com.kosh.app.ui.theme.Accent
 import com.kosh.app.ui.theme.Negative
 import com.kosh.app.util.Money
 import com.kosh.app.util.TimeUtil
@@ -708,6 +709,8 @@ private fun SettingsTab(
     var pendingRestore by remember { mutableStateOf<String?>(null) }
     var showRestored by remember { mutableStateOf(false) }
     var showRestoreFailed by remember { mutableStateOf(false) }
+    val themeMode by repo.themeMode.collectAsStateWithLifecycle()
+    val accentKey by repo.accent.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -789,6 +792,59 @@ private fun SettingsTab(
                             selected = state.currency == code,
                             onClick = { vm.setCurrency(code) },
                             label = { Text("${Money.symbol(code)} $code") }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            KoshCard {
+                Text(
+                    text = "Appearance",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Theme",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("system" to "Auto", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
+                        FilterChip(
+                            selected = themeMode == key,
+                            onClick = { scope.launch { repo.setThemeMode(key) } },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "Accent colour",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Accent.entries.forEach { accent ->
+                        FilterChip(
+                            selected = accentKey == accent.key,
+                            onClick = { scope.launch { repo.setAccent(accent.key) } },
+                            label = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(accent.dot)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(accent.displayName)
+                                }
+                            }
                         )
                     }
                 }
@@ -969,7 +1025,7 @@ private fun AboutCard(uriHandler: androidx.compose.ui.platform.UriHandler) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(12.dp))
 
-        AboutLine("Version", "1.1.0 (${BuildConfig.VERSION_NAME})")
+        AboutLine("Version", BuildConfig.VERSION_NAME)
         AboutLine("Privacy", "Local-first · no account · no cloud")
         AboutLine("Data", "100% on this device · never sold")
 

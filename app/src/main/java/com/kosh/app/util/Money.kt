@@ -27,17 +27,23 @@ object Money {
     /**
      * Compact notation for big numbers:
      * INR → L (lakh) / Cr (crore), others → k / M / B.
+     * Amounts are stored as paise, so thresholds are ×100 of the display unit.
      */
     fun compact(paise: Long, currency: String = "INR"): String {
         val absValue = abs(paise)
         val sym = symbol(currency)
         val sign = if (paise < 0) "-" else ""
         return when {
+            // ₹1 crore = 1,00,00,000 units = 100_00_00_00 paise
             currency == "INR" && absValue >= 100_00_00_00L -> sign + sym + trim1(absValue / 100_00_00_00.0) + "Cr"
-            currency == "INR" && absValue >= 1_00_000L -> sign + sym + trim1(absValue / 1_00_000.0) + "L"
-            absValue >= 1_000_000_00L -> sign + sym + trim1(absValue / 1_000_000_00.0) + "B"
-            absValue >= 100_000L -> sign + sym + trim1(absValue / 100_000.0) + "M"
-            absValue >= 1_000L -> sign + sym + trim1(absValue / 1000.0) + "k"
+            // ₹1 lakh = 1,00,000 units = 10_000_000 paise
+            currency == "INR" && absValue >= 10_000_000L -> sign + sym + trim1(absValue / 10_000_000.0) + "L"
+            // 1 billion units = 100_000_000_00 paise
+            absValue >= 100_000_000_00L -> sign + sym + trim1(absValue / 100_000_000_00.0) + "B"
+            // 1 million units = 100_000_000 paise
+            absValue >= 100_000_000L -> sign + sym + trim1(absValue / 100_000_000.0) + "M"
+            // 1 thousand units = 100_000 paise
+            absValue >= 100_000L -> sign + sym + trim1(absValue / 100_000.0) + "k"
             else -> format(paise, currency)
         }
     }
@@ -55,10 +61,10 @@ object Money {
         }
     }
 
-    /** Parses user input like "1,234.56" or "350" into paise. */
+    /** Parses user input like "1,234.56" or "350" into paise (always positive). */
     fun fromInput(raw: String): Long {
         val cleaned = raw.replace(",", "").trim()
-        return ((cleaned.toDoubleOrNull() ?: 0.0) * 100).toLong()
+        return (abs(cleaned.toDoubleOrNull() ?: 0.0) * 100).toLong()
     }
 
     private fun formatter(currency: String): NumberFormat {
