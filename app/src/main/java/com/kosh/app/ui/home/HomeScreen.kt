@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,20 +47,19 @@ import com.kosh.app.data.KoshRepository
 import com.kosh.app.data.RecurringCharge
 import com.kosh.app.ui.ANALYTICS_ROUTE
 import com.kosh.app.ui.Dest
-import com.kosh.app.ui.components.ColSpacer
+import com.kosh.app.ui.components.AmbientGlow
+import com.kosh.app.ui.components.AnimatedMoney
 import com.kosh.app.ui.components.EmojiBadge
 import com.kosh.app.ui.components.EmptyState
 import com.kosh.app.ui.components.KProgress
-import com.kosh.app.ui.components.RowSpacer
 import com.kosh.app.ui.components.SectionHeader
 import com.kosh.app.ui.components.Sparkline
 import com.kosh.app.ui.components.TransactionRow
+import com.kosh.app.ui.koshRepository
 import com.kosh.app.ui.theme.Gold
 import com.kosh.app.ui.theme.Negative
 import com.kosh.app.ui.theme.Positive
-import com.kosh.app.ui.koshRepository
 import com.kosh.app.util.Money
-import com.kosh.app.util.TimeUtil
 import kotlin.math.abs
 
 @Composable
@@ -69,37 +69,55 @@ fun HomeScreen(navController: NavController) {
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
+        AmbientGlow()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 130.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 130.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { GreetingHeader(state) }
 
             item { NetWorthCard(state) }
 
-            item { AskCard { navController.navigate(Dest.Ask.route) } }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlanceTile(
+                        label = "Spent",
+                        value = Money.compact(state.monthExpense, state.currency),
+                        modifier = Modifier.weight(1f)
+                    )
+                    GlanceTile(
+                        label = "Saved",
+                        value = Money.compact(
+                            (state.monthIncome - state.monthExpense).coerceAtLeast(0),
+                            state.currency
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    GlanceTile(
+                        label = "Rate",
+                        value = if (state.monthIncome > 0) {
+                            "${(((state.monthIncome - state.monthExpense).toDouble() / state.monthIncome) * 100).toInt().coerceIn(-99, 99)}%"
+                        } else "—",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
 
-            item { AnalyticsCard { navController.navigate(ANALYTICS_ROUTE) } }
+            item { AskCard { navController.navigate(Dest.Ask.route) } }
 
             if (state.plan.hasAnyTarget()) {
                 item { MonthlyPlanCard(state) }
-            } else {
-                item { PlanCta { navController.navigate(Dest.Budgets.route) } }
             }
 
             item {
-                SectionHeader(title = "Savings pots", actionLabel = "View all") {
+                SectionHeader(title = "Pots", actionLabel = "View all") {
                     navController.navigate(Dest.Budgets.route)
                 }
             }
             if (state.budgets.isEmpty()) {
                 item {
-                    EmptyState(
-                        emoji = "🌱",
-                        title = "No pots yet",
-                        subtitle = "Create a pot for your next goal — a trip, a wedding, an emergency fund."
-                    )
+                    EmptyState("🌱", "No pots yet", "Start a savings goal in Pots.")
                 }
             } else {
                 itemsIndexed(state.budgets.take(3)) { _, budget ->
@@ -112,17 +130,13 @@ fun HomeScreen(navController: NavController) {
             }
 
             item {
-                SectionHeader(title = "Recent activity", actionLabel = "See all") {
+                SectionHeader(title = "Recent", actionLabel = "See all") {
                     navController.navigate(Dest.Transactions.route)
                 }
             }
             if (state.recent.isEmpty()) {
                 item {
-                    EmptyState(
-                        emoji = "🧾",
-                        title = "Nothing here yet",
-                        subtitle = "Add your first transaction and Kosh will start spotting patterns."
-                    )
+                    EmptyState("🧾", "Nothing here yet", "Add your first transaction.")
                 }
             } else {
                 itemsIndexed(state.recent) { _, tx ->
@@ -143,11 +157,11 @@ fun HomeScreen(navController: NavController) {
 
             item {
                 Text(
-                    text = "🔒 Kosh stores everything on this device. No account, no cloud, no data sales.",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "🔒 100% on-device · no account · no data sales",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
                 )
             }
         }
@@ -158,18 +172,47 @@ fun HomeScreen(navController: NavController) {
                 .align(Alignment.BottomEnd)
                 .padding(20.dp),
             containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = Color.White
+            contentColor = Color.White,
+            shape = RoundedCornerShape(22.dp)
         ) {
-            Icon(Icons.Filled.ChatBubble, contentDescription = null)
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Ask Kosh", fontWeight = FontWeight.SemiBold)
+            Text("Ask", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun GlanceTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        )
+    ) {
+        Column(Modifier.padding(vertical = 14.dp, horizontal = 12.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
         }
     }
 }
 
 @Composable
 private fun GreetingHeader(state: HomeUiState) {
-    val dateLine = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+    val dateLine = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM"))
     Column {
         Text(
             text = if (state.userName.isBlank()) state.greeting else "${state.greeting}, ${state.userName}",
@@ -179,7 +222,7 @@ private fun GreetingHeader(state: HomeUiState) {
         )
         Text(
             text = dateLine,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -193,44 +236,44 @@ private fun NetWorthCard(state: HomeUiState) {
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         color = Color.Transparent,
-        shadowElevation = 3.dp
+        shadowElevation = 4.dp
     ) {
         val heroFrom = MaterialTheme.colorScheme.primary
-        val heroTo = androidx.compose.ui.graphics.lerp(heroFrom, Color.Black, 0.28f)
+        val heroTo = lerp(heroFrom, Color.Black, 0.3f)
         Box(
             Modifier
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(heroFrom, heroTo)))
+                .clip(RoundedCornerShape(28.dp))
+                .background(Brush.linearGradient(listOf(heroFrom, heroTo)))
                 .padding(20.dp)
         ) {
             Column {
                 Text(
                     text = "NET WORTH",
-                    style = MaterialTheme.typography.labelMedium,
-                    letterSpacing = 1.4.sp,
-                    color = Color.White.copy(alpha = 0.72f)
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.6.sp,
+                    color = Color.White.copy(alpha = 0.7f)
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = Money.format(state.netWorthPaise, state.currency),
+                Spacer(Modifier.height(6.dp))
+                AnimatedMoney(
+                    paise = state.netWorthPaise,
+                    currency = state.currency,
                     style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        color = Color.White.copy(alpha = 0.16f),
+                        color = Color.White.copy(alpha = 0.18f),
                         shape = CircleShape
                     ) {
                         Text(
-                            text = if (up) "▲ +${Money.compact(abs(delta), state.currency)}"
-                            else "▼ -${Money.compact(abs(delta), state.currency)}",
+                            text = if (up) "▲ ${Money.compact(abs(delta), state.currency)}"
+                            else "▼ ${Money.compact(abs(delta), state.currency)}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (up) Color.White else Color(0xFFFFD2A8),
+                            color = Color.White,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
@@ -238,19 +281,19 @@ private fun NetWorthCard(state: HomeUiState) {
                     Text(
                         text = if (pct != null) {
                             val sign = if (up) "+" else ""
-                            "$sign${"%.1f".format(abs(pct))}% vs last month"
+                            "$sign${"%.1f".format(abs(pct))}% this month"
                         } else {
-                            "vs last month"
+                            "this month"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.85f)
                     )
                 }
                 if (state.trend.size >= 2) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
                     Sparkline(
                         values = state.trend,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
                         color = Color.White.copy(alpha = 0.85f)
                     )
                 }
@@ -264,7 +307,7 @@ private fun AskCard(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
         border = androidx.compose.foundation.BorderStroke(
             1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
@@ -294,59 +337,15 @@ private fun AskCard(onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    text = "Ask your money anything — spend, budgets, subscriptions…",
+                    text = "Questions → instant answers",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
                 )
             }
             Icon(
                 Icons.Filled.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun AnalyticsCard(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outlineVariant
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("📊", fontSize = 22.sp, modifier = Modifier.padding(9.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "Analytics",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Charts & dashboards — where it goes, what it does.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
             )
         }
     }
@@ -355,33 +354,14 @@ private fun AnalyticsCard(onClick: () -> Unit) {
 @Composable
 private fun MonthlyPlanCard(state: HomeUiState) {
     val plan = state.plan ?: return
-    androidx.compose.foundation.layout.Column {
+    Column {
         SectionHeader(title = "Monthly plan")
         Spacer(Modifier.height(10.dp))
-        PlanRow(
-            label = "Income",
-            actual = state.monthIncome,
-            target = plan.incomeTargetPaise,
-            currency = state.currency,
-            color = Positive
-        )
-        Spacer(Modifier.height(14.dp))
-        PlanRow(
-            label = "Expenses",
-            actual = state.monthExpense,
-            target = plan.expenseTargetPaise,
-            currency = state.currency,
-            color = MaterialTheme.colorScheme.primary,
-            overTargetColor = Negative
-        )
-        Spacer(Modifier.height(14.dp))
-        PlanRow(
-            label = "Savings",
-            actual = state.monthIncome - state.monthExpense,
-            target = plan.savingsTargetPaise,
-            currency = state.currency,
-            color = Gold
-        )
+        PlanRow("Income", state.monthIncome, plan.incomeTargetPaise, state.currency, Positive)
+        Spacer(Modifier.height(12.dp))
+        PlanRow("Expenses", state.monthExpense, plan.expenseTargetPaise, state.currency, MaterialTheme.colorScheme.primary, Negative)
+        Spacer(Modifier.height(12.dp))
+        PlanRow("Savings", state.monthIncome - state.monthExpense, plan.savingsTargetPaise, state.currency, Gold)
     }
 }
 
@@ -401,22 +381,22 @@ private fun PlanRow(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(84.dp)
+            modifier = Modifier.width(80.dp)
         )
         Column(Modifier.weight(1f)) {
             KProgress(
                 progress = if (target > 0) actual.toFloat() / target else 0f,
                 color = barColor,
-                height = 7.dp
+                height = 6.dp
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = "${Money.format(actual, currency)} / ${Money.format(target, currency)}",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = if (target > 0) "${((actual.toFloat() / target) * 100).toInt().coerceAtLeast(0)}%" else "—",
             style = MaterialTheme.typography.labelLarge,
@@ -427,50 +407,11 @@ private fun PlanRow(
 }
 
 @Composable
-private fun PlanCta(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outlineVariant
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("📅", fontSize = 26.sp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "Set a monthly plan",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Give yourself income, expense and savings targets.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun PotRow(budget: Budget, linked: Long, currency: String) {
     val total = budget.savedPaise + linked
     val progress = if (budget.targetPaise > 0) total.toFloat() / budget.targetPaise else 0f
     Row(verticalAlignment = Alignment.CenterVertically) {
-        EmojiBadge(emoji = budget.iconEmoji, size = 44.dp)
+        EmojiBadge(emoji = budget.iconEmoji, size = 42.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -481,22 +422,16 @@ private fun PotRow(budget: Budget, linked: Long, currency: String) {
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(6.dp))
-            KProgress(progress = progress, color = MaterialTheme.colorScheme.primary, height = 6.dp)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(5.dp))
+            KProgress(progress = progress, color = MaterialTheme.colorScheme.primary, height = 5.dp)
+            Spacer(Modifier.height(3.dp))
             Text(
-                text = buildString {
-                    append(Money.format(budget.savedPaise, currency))
-                    append(" saved")
-                    if (linked > 0) append(" · ${Money.format(linked, currency)} linked")
-                    append(" / ")
-                    append(Money.format(budget.targetPaise, currency))
-                },
-                style = MaterialTheme.typography.labelMedium,
+                text = "${Money.format(budget.savedPaise, currency)} · ${Money.format(budget.targetPaise, currency)}",
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = "${(progress * 100).toInt().coerceIn(0, 999)}%",
             style = MaterialTheme.typography.labelLarge,
@@ -510,10 +445,10 @@ private fun PotRow(budget: Budget, linked: Long, currency: String) {
 private fun RecurringRow(charge: RecurringCharge, currency: String) {
     val monthly = (charge.amountPaise * Frequency.monthlyMultiplier(charge.frequency)).toLong()
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        EmojiBadge(emoji = charge.iconEmoji, size = 42.dp)
+        EmojiBadge(emoji = charge.iconEmoji, size = 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -524,15 +459,10 @@ private fun RecurringRow(charge: RecurringCharge, currency: String) {
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
-            Text(
-                text = Frequency.label(charge.frequency),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
         Text(
             text = "${Money.format(monthly, currency)}/mo",
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )

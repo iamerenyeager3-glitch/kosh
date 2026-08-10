@@ -94,8 +94,8 @@ fun BudgetsScreen() {
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Save toward what matters, and keep the month in check.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Goals and guardrails.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -116,7 +116,7 @@ fun BudgetsScreen() {
                     EmptyState(
                         emoji = "🌱",
                         title = "No pots yet",
-                        subtitle = "A pot is a savings goal — a trip, a wedding, an emergency fund. Tap + to start one."
+                        subtitle = "Tap + to start one."
                     )
                 }
             } else {

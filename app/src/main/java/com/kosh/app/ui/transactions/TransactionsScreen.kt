@@ -84,19 +84,19 @@ fun TransactionsScreen() {
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "This month · ${Money.format(state.monthOut, state.currency)} out · ${Money.format(state.monthIn, state.currency)} in",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "${Money.compact(state.monthOut, state.currency)} out · ${Money.compact(state.monthIn, state.currency)} in",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             item {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = vm::setQuery,
-                    placeholder = { Text("Search transactions") },
+                    placeholder = { Text("Search") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (state.query.isNotEmpty()) {
@@ -135,11 +135,11 @@ fun TransactionsScreen() {
                 item {
                     EmptyState(
                         emoji = if (state.query.isNotBlank() || state.categoryFilter != null) "🔍" else "🧾",
-                        title = if (state.query.isNotBlank() || state.categoryFilter != null) "No matches" else "No transactions yet",
+                        title = if (state.query.isNotBlank() || state.categoryFilter != null) "No matches" else "No transactions",
                         subtitle = if (state.query.isNotBlank() || state.categoryFilter != null) {
-                            "Try a different search or category."
+                            "Try another search."
                         } else {
-                            "Tap + to record your first expense or income."
+                            "Tap + to add one."
                         }
                     )
                 }

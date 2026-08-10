@@ -179,7 +179,7 @@ private fun SegTabs(selected: Int, onSelect: (Int) -> Unit) {
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(4.dp)
     ) {
-        listOf("Subscriptions", "Insights", "Settings").forEachIndexed { i, label ->
+        listOf("Subs", "Insights", "Settings").forEachIndexed { i, label ->
             val isSelected = selected == i
             Box(
                 modifier = Modifier
@@ -258,7 +258,7 @@ private fun SubscriptionsTab(
                 EmptyState(
                     emoji = "🛎️",
                     title = "Nothing on repeat",
-                    subtitle = "Add the things that bill you automatically — streaming, gym, cloud storage — and Kosh will total them up."
+                    subtitle = "Add subscriptions to track them."
                 )
             }
         } else {
@@ -342,10 +342,8 @@ private fun RecurringRow(
                 )
                 val meta = buildString {
                     append(Frequency.label(charge.frequency))
-                    append(" · ")
-                    append(Categories.label(charge.categoryId))
                     if (charge.autoAdd && charge.nextDueEpochDay != null) {
-                        append(" · ⚡ auto-adds ")
+                        append(" · auto-adds ")
                         append(TimeUtil.dayHeader(charge.nextDueEpochDay!!))
                     }
                 }
@@ -652,8 +650,8 @@ private fun InsightsTab(state: MoreUiState, onOpenAnalytics: () -> Unit) {
             item {
                 EmptyState(
                     emoji = "🔭",
-                    title = "Nothing to report yet",
-                    subtitle = "Add a few transactions and subscriptions — insights appear automatically from your own data."
+                    title = "Nothing yet",
+                    subtitle = "Insights appear from your data."
                 )
             }
         } else {

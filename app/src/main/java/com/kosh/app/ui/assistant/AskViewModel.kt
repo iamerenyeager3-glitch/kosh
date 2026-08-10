@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 data class ChatMessage(
     val fromUser: Boolean,
     val text: String,
+    val suggestions: List<String> = emptyList(),
     val time: Long = System.currentTimeMillis()
 )
 
@@ -31,12 +32,13 @@ class AskViewModel(private val repo: KoshRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             combine(
-                repo.observeTransactions(),
-                repo.observeAccounts(),
-                repo.observeRecurring(),
-                repo.observeBudgets(),
-                repo.currency
-            ) { txs, accounts, recurring, budgets, currency ->
+                combine(repo.observeTransactions(), repo.observeAccounts()) { t, a -> t to a },
+                combine(repo.observeRecurring(), repo.observeBudgets()) { r, b -> r to b },
+                combine(repo.observePlan(), repo.currency) { p, c -> p to c }
+            ) { ta, rb, pc ->
+                val (txs, accounts) = ta
+                val (recurring, budgets) = rb
+                val (plan, currency) = pc
                 val netWorth = accounts.filter { it.includeInNetWorth }.sumOf { it.balancePaise }
                 val monthTxs = txs.filter { it.epochDay in monthStart..monthEnd }
                 BrainData(
@@ -44,6 +46,7 @@ class AskViewModel(private val repo: KoshRepository) : ViewModel() {
                     accounts = accounts,
                     recurring = recurring,
                     budgets = budgets,
+                    plan = plan,
                     netWorth = netWorth,
                     monthIncome = monthTxs.filter { it.amountPaise > 0 }.sumOf { it.amountPaise },
                     monthExpense = monthTxs.filter { it.amountPaise < 0 }.sumOf { -it.amountPaise },
@@ -61,13 +64,17 @@ class AskViewModel(private val repo: KoshRepository) : ViewModel() {
         if (trimmed.isEmpty()) return
         _messages.value = _messages.value + ChatMessage(fromUser = true, text = trimmed)
         viewModelScope.launch {
-            val reply = KoshBrain.answer(trimmed, brainData.value)
-            _messages.value = _messages.value + ChatMessage(fromUser = false, text = reply)
+            val answer = KoshBrain.answer(trimmed, brainData.value)
+            _messages.value = _messages.value + ChatMessage(
+                fromUser = false,
+                text = answer.text,
+                suggestions = answer.suggestions
+            )
         }
     }
 
     companion object {
         const val WELCOME =
-            "Hey! I'm Kosh — your money buddy. 👋\n\nI read only what's on this device, so ask me anything about your own numbers:\n\n• \"What's my net worth?\"\n• \"How much did I spend on food this month?\"\n• \"Show my subscriptions\"\n• \"Where did my money go?\"\n• \"Any double charges?\""
+            "Hey! I'm Kosh — your money buddy. 👋\n\nI read only what's on this device. Pick an option below or type your own question."
     }
 }

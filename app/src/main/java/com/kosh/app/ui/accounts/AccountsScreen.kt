@@ -57,6 +57,7 @@ import com.kosh.app.data.Account
 import com.kosh.app.data.AccountType
 import com.kosh.app.data.KoshRepository
 import com.kosh.app.ui.components.EmojiBadge
+import com.kosh.app.ui.components.AnimatedMoney
 import com.kosh.app.ui.components.EmptyState
 import com.kosh.app.ui.components.KoshCard
 import com.kosh.app.ui.components.TrendChart
@@ -101,7 +102,7 @@ fun AccountsScreen() {
                     EmptyState(
                         emoji = "🏦",
                         title = "No accounts yet",
-                        subtitle = "Add your checking, savings, cards and loans to see your true net worth."
+                        subtitle = "Add accounts to see your net worth."
                     )
                 }
             } else {
@@ -181,14 +182,14 @@ private fun NetWorthHero(state: AccountsUiState) {
             Column {
                 Text(
                     text = "TOTAL",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     letterSpacing = 1.4.sp,
-                    color = Color.White.copy(alpha = 0.72f)
+                    color = Color.White.copy(alpha = 0.7f)
                 )
-                Text(
-                    text = Money.format(state.netWorth, state.currency),
+                AnimatedMoney(
+                    paise = state.netWorth,
+                    currency = state.currency,
                     style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
                 Spacer(Modifier.height(6.dp))
@@ -196,7 +197,7 @@ private fun NetWorthHero(state: AccountsUiState) {
                     text = if (state.prevMonthPaise > 0) {
                         val pct = delta.toDouble() / state.prevMonthPaise * 100.0
                         val sign = if (up) "+" else ""
-                        "${if (up) "▲" else "▼"} ${sign}${Money.compact(abs(delta), state.currency)} · ${sign}${"%.1f".format(abs(pct))}% vs last month"
+                        "${if (up) "▲" else "▼"} ${sign}${Money.compact(abs(delta), state.currency)} · ${sign}${"%.1f".format(abs(pct))}%"
                     } else {
                         "${if (up) "▲" else "▼"} ${Money.compact(abs(delta), state.currency)} this month"
                     },

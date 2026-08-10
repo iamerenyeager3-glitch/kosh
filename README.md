@@ -32,6 +32,8 @@ sales. Your numbers never leave your phone.
 | 🧠 **Learns your categories** | Correct a category once and Kosh remembers the merchant keyword for next time. |
 | 💾 **Backups** | One-tap JSON backup of everything, and restore on any device — perfect for phone changes. |
 | 🎨 **Themes** | Auto / Light / Dark mode plus 5 accent colours (Emerald, Gold, Indigo, Rose, Ocean) — everything recolours live. |
+| ✨ **Modern UI** | Liquid-Glass-inspired redesign: floating pill navigation, animated numbers, ambient gradients, tactile press feedback, smooth transitions, a fresh gradient logo and minimal text. |
+| 💬 **Ask Kosh** | Chat with your data — with a quick-select options panel (18 topics), tappable follow-up suggestions, and answers on spending, net worth, subscriptions, forecasts, weekday patterns, top merchants and more. |
 | 👋 **First-run setup** | A friendly onboarding asks your name, currency, monthly targets and first account — all optional, editable later. |
 | 💱 **Multi-currency** | ₹, $, €, £ — Indian lakh/crore compact notation supported. |
 | 📤 **CSV export** | Export every transaction to a file, anytime. |
