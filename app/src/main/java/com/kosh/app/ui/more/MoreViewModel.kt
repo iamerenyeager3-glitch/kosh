@@ -66,9 +66,13 @@ class MoreViewModel(private val repo: KoshRepository) : ViewModel() {
         frequency: String,
         categoryId: String,
         emoji: String,
-        active: Boolean
+        active: Boolean,
+        autoAdd: Boolean,
+        accountId: Long?,
+        nextDueEpochDay: Long?
     ) {
         viewModelScope.launch {
+            val due = if (autoAdd) (nextDueEpochDay ?: TimeUtil.epochDay(TimeUtil.today())) else null
             repo.saveRecurring(
                 RecurringCharge(
                     id = id,
@@ -77,7 +81,10 @@ class MoreViewModel(private val repo: KoshRepository) : ViewModel() {
                     frequency = frequency,
                     categoryId = categoryId,
                     iconEmoji = emoji,
-                    active = active
+                    active = active,
+                    nextDueEpochDay = due,
+                    autoAdd = autoAdd,
+                    accountId = if (autoAdd) accountId else null
                 )
             )
         }
@@ -117,4 +124,8 @@ class MoreViewModel(private val repo: KoshRepository) : ViewModel() {
     fun eraseAll() {
         viewModelScope.launch { repo.eraseAll() }
     }
+
+    // ---- backups -------------------------------------------------------------
+    suspend fun exportBackup(): String = repo.exportBackup()
+    suspend fun importBackup(json: String) = repo.importBackup(json)
 }

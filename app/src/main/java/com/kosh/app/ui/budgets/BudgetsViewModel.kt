@@ -11,13 +11,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 data class BudgetsUiState(
     val budgets: List<Budget> = emptyList(),
     val plan: MonthlyPlan? = null,
     val currency: String = "INR",
     val monthIncome: Long = 0,
-    val monthExpense: Long = 0
+    val monthExpense: Long = 0,
+    val linkedByBudget: Map<Long, Long> = emptyMap()
 )
 
 class BudgetsViewModel(private val repo: KoshRepository) : ViewModel() {
@@ -35,12 +37,16 @@ class BudgetsViewModel(private val repo: KoshRepository) : ViewModel() {
         repo.currency
     ) { budgets, plan, txs, currency ->
         val monthTxs = txs.filter { it.epochDay in monthStart..monthEnd }
+        val linked = budgets.associate { b ->
+            b.id to txs.filter { it.budgetId == b.id }.sumOf { abs(it.amountPaise) }
+        }
         BudgetsUiState(
             budgets = budgets,
             plan = plan,
             currency = currency,
             monthIncome = monthTxs.filter { it.amountPaise > 0 }.sumOf { it.amountPaise },
-            monthExpense = monthTxs.filter { it.amountPaise < 0 }.sumOf { -it.amountPaise }
+            monthExpense = monthTxs.filter { it.amountPaise < 0 }.sumOf { -it.amountPaise },
+            linkedByBudget = linked
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BudgetsUiState())
 

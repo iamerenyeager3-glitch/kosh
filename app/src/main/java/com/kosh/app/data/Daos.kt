@@ -48,6 +48,9 @@ interface RecurringDao {
     @Query("SELECT * FROM recurring_charges ORDER BY active DESC, amountPaise DESC")
     fun observeAll(): Flow<List<RecurringCharge>>
 
+    @Query("SELECT * FROM recurring_charges ORDER BY active DESC, amountPaise DESC")
+    suspend fun getAll(): List<RecurringCharge>
+
     @Query("SELECT * FROM recurring_charges WHERE id = :id")
     suspend fun getById(id: Long): RecurringCharge?
 
@@ -62,6 +65,9 @@ interface RecurringDao {
 interface BudgetDao {
     @Query("SELECT * FROM budgets ORDER BY sortOrder, id")
     fun observeAll(): Flow<List<Budget>>
+
+    @Query("SELECT * FROM budgets ORDER BY sortOrder, id")
+    suspend fun getAll(): List<Budget>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(budget: Budget): Long

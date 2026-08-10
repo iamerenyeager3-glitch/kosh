@@ -69,6 +69,7 @@ fun TransactionSheet(
     var isIncome by remember { mutableStateOf(editing?.amountPaise?.let { it > 0 } ?: false) }
     var category by remember { mutableStateOf(editing?.categoryId ?: Categories.OTHER) }
     var accountId by remember { mutableStateOf(editing?.accountId ?: state.accounts.firstOrNull()?.id) }
+    var budgetId by remember { mutableStateOf(editing?.budgetId) }
     var date by remember { mutableStateOf(if (editing != null) TimeUtil.fromEpochDay(editing.epochDay) else TimeUtil.today()) }
     var note by remember { mutableStateOf(editing?.note ?: "") }
     var suggestion by remember { mutableStateOf<String?>(null) }
@@ -97,7 +98,8 @@ fun TransactionSheet(
             amountPaise = paise,
             categoryId = category,
             epochDay = TimeUtil.epochDay(date),
-            note = note
+            note = note,
+            budgetId = budgetId
         )
         onClose()
     }
@@ -206,6 +208,34 @@ fun TransactionSheet(
                             selected = accountId == acc.id,
                             onClick = { accountId = acc.id },
                             label = { Text("${acc.iconEmoji} ${acc.name}") }
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Link to a pot (optional)",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (state.budgets.isEmpty()) {
+                Text(
+                    text = "No pots yet — create one under Pots & plan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = budgetId == null,
+                        onClick = { budgetId = null },
+                        label = { Text("No pot") }
+                    )
+                    state.budgets.forEach { b ->
+                        FilterChip(
+                            selected = budgetId == b.id,
+                            onClick = { budgetId = b.id },
+                            label = { Text("${b.iconEmoji} ${b.name}") }
                         )
                     }
                 }

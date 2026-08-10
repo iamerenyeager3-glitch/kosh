@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import com.kosh.app.ui.accounts.AccountsScreen
 import com.kosh.app.ui.assistant.AskScreen
 import com.kosh.app.ui.budgets.BudgetsScreen
+import com.kosh.app.ui.charts.AnalyticsScreen
 import com.kosh.app.ui.home.HomeScreen
 import com.kosh.app.ui.more.MoreScreen
 import com.kosh.app.ui.transactions.TransactionsScreen
@@ -76,8 +77,9 @@ fun KoshRoot() {
             composable(Dest.Transactions.route) { TransactionsScreen() }
             composable(Dest.Budgets.route) { BudgetsScreen() }
             composable(Dest.Accounts.route) { AccountsScreen() }
-            composable(Dest.More.route) { MoreScreen() }
+            composable(Dest.More.route) { MoreScreen(navController) }
             composable(Dest.Ask.route) { AskScreen(navController) }
+            composable(ANALYTICS_ROUTE) { AnalyticsScreen(navController) }
         }
     }
 }

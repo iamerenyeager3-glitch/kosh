@@ -1,9 +1,13 @@
 package com.kosh.app.data
 
+import androidx.room.withTransaction
 import com.kosh.app.util.TimeUtil
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
 
 /**
  * Single access point for all persisted data.
@@ -103,6 +107,42 @@ class KoshRepository(private val db: KoshDatabase) {
     suspend fun deleteRecurring(r: RecurringCharge) = recurring.delete(r)
     suspend fun getRecurring(id: Long): RecurringCharge? = recurring.getById(id)
 
+    /**
+     * Auto-adds transactions for every due recurring charge and advances its
+     * next-due date. Idempotent: a charge is only processed up to today.
+     */
+    suspend fun processDueRecurring() {
+        val today = TimeUtil.today()
+        val dueCharges = recurring.getAll().filter {
+            it.active && it.autoAdd && it.nextDueEpochDay != null
+        }
+        for (charge in dueCharges) {
+            var due = TimeUtil.fromEpochDay(charge.nextDueEpochDay!!)
+            if (due.isAfter(today)) continue
+            var guard = 0
+            while (!due.isAfter(today) && guard < 62) {
+                saveTransaction(
+                    Transaction(
+                        accountId = charge.accountId,
+                        title = charge.title,
+                        amountPaise = -charge.amountPaise,
+                        categoryId = charge.categoryId,
+                        epochDay = TimeUtil.epochDay(due)
+                    )
+                )
+                due = advanceDue(due, charge.frequency)
+                guard++
+            }
+            recurring.upsert(charge.copy(nextDueEpochDay = TimeUtil.epochDay(due)))
+        }
+    }
+
+    private fun advanceDue(due: LocalDate, frequency: String): LocalDate = when (frequency) {
+        Frequency.WEEKLY -> due.plusWeeks(1)
+        Frequency.YEARLY -> due.plusYears(1)
+        else -> due.plusMonths(1)
+    }
+
     // ---- budgets --------------------------------------------------------------
     suspend fun saveBudget(b: Budget): Long = budgets.upsert(b)
     suspend fun deleteBudget(b: Budget) = budgets.delete(b)
@@ -141,6 +181,42 @@ class KoshRepository(private val db: KoshDatabase) {
     private fun titleTokens(title: String): List<String>? {
         val tokens = title.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
         return if (tokens.isEmpty()) null else tokens
+    }
+
+    // ---- backups --------------------------------------------------------------
+    /** Serializes the whole database to a JSON string. */
+    suspend fun exportBackup(): String {
+        val root = JSONObject()
+        root.put("app", "Kosh")
+        root.put("schemaVersion", 2)
+        root.put("exportedAt", System.currentTimeMillis())
+        root.put("accounts", JSONArray().apply { accounts.getAll().forEach { put(it.toJson()) } })
+        root.put("transactions", JSONArray().apply { transactions.getAll().forEach { put(it.toJson()) } })
+        root.put("recurring", JSONArray().apply { recurring.getAll().forEach { put(it.toJson()) } })
+        root.put("budgets", JSONArray().apply { budgets.getAll().forEach { put(it.toJson()) } })
+        root.put("rules", JSONArray().apply { rules.getAll().forEach { put(it.toJson()) } })
+        root.put("snapshots", JSONArray().apply { snapshots.getAll().forEach { put(it.toJson()) } })
+        root.put("settings", JSONArray().apply { settings.getAll().forEach { put(it.toJson()) } })
+        plans.get()?.let { root.put("plan", it.toJson()) }
+        return root.toString(2)
+    }
+
+    /** Restores the whole database from a backup JSON string (replaces current data). */
+    suspend fun importBackup(json: String) {
+        val root = JSONObject(json)
+        db.withTransaction {
+            db.clearAllTables()
+            root.optJSONArray("accounts")?.forEachItem { accounts.upsert(it.toAccount()) }
+            root.optJSONArray("transactions")?.forEachItem { transactions.upsert(it.toTransaction()) }
+            root.optJSONArray("recurring")?.forEachItem { recurring.upsert(it.toRecurringCharge()) }
+            root.optJSONArray("budgets")?.forEachItem { budgets.upsert(it.toBudget()) }
+            root.optJSONArray("rules")?.forEachItem { rules.upsert(it.toCategoryRule()) }
+            root.optJSONArray("snapshots")?.forEachItem { snapshots.upsert(it.toSnapshot()) }
+            root.optJSONArray("settings")?.forEachItem { settings.upsert(it.toSetting()) }
+            root.optJSONObject("plan")?.let { plans.upsert(it.toPlan()) }
+        }
+        loadSettings()
+        ensureMonthlySnapshot()
     }
 
     // ---- danger zone ----------------------------------------------------------

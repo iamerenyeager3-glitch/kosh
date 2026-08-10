@@ -25,22 +25,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -61,10 +71,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import com.kosh.app.BuildConfig
+import com.kosh.app.data.Account
 import com.kosh.app.data.Categories
 import com.kosh.app.data.Frequency
 import com.kosh.app.data.KoshRepository
 import com.kosh.app.data.RecurringCharge
+import com.kosh.app.ui.ANALYTICS_ROUTE
 import com.kosh.app.ui.budgets.BudgetsUiState
 import com.kosh.app.ui.budgets.BudgetsViewModel
 import com.kosh.app.ui.budgets.PlanDialog
@@ -73,15 +87,15 @@ import com.kosh.app.ui.components.EmptyState
 import com.kosh.app.ui.components.KoshCard
 import com.kosh.app.ui.koshRepository
 import com.kosh.app.ui.theme.Negative
-import com.kosh.app.ui.theme.Positive
 import com.kosh.app.util.Money
 import com.kosh.app.util.TimeUtil
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 private val RECURRING_EMOJIS = listOf("🔁", "🎵", "🎬", "📦", "☁️", "🏋️", "📰", "🎮", "🍿", "📱", "💊", "✂️")
 
 @Composable
-fun MoreScreen() {
+fun MoreScreen(navController: NavController) {
     val repo: KoshRepository = koshRepository()
     val vm: MoreViewModel = viewModel { MoreViewModel(repo) }
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -105,8 +119,13 @@ fun MoreScreen() {
             }
 
             when (tab) {
-                0 -> SubscriptionsTab(state = state, vm = vm, onEdit = { editing = it })
-                1 -> InsightsTab(state = state)
+                0 -> SubscriptionsTab(
+                    state = state,
+                    vm = vm,
+                    onEdit = { editing = it },
+                    onOpenAnalytics = { navController.navigate(ANALYTICS_ROUTE) }
+                )
+                1 -> InsightsTab(state = state, onOpenAnalytics = { navController.navigate(ANALYTICS_ROUTE) })
                 else -> SettingsTab(
                     state = state,
                     vm = vm,
@@ -130,10 +149,10 @@ fun MoreScreen() {
     }
 
     if (showAdd) {
-        RecurringSheet(vm = vm, editing = null, onClose = { showAdd = false })
+        RecurringSheet(vm = vm, editing = null, accounts = state.accounts, onClose = { showAdd = false })
     }
     if (editing != null) {
-        RecurringSheet(vm = vm, editing = editing, onClose = { editing = null })
+        RecurringSheet(vm = vm, editing = editing, accounts = state.accounts, onClose = { editing = null })
     }
     if (showPlan) {
         PlanDialog(
@@ -187,7 +206,12 @@ private fun SegTabs(selected: Int, onSelect: (Int) -> Unit) {
 // ---------------------------------------------------------------- Subscriptions
 
 @Composable
-private fun SubscriptionsTab(state: MoreUiState, vm: MoreViewModel, onEdit: (RecurringCharge) -> Unit) {
+private fun SubscriptionsTab(
+    state: MoreUiState,
+    vm: MoreViewModel,
+    onEdit: (RecurringCharge) -> Unit,
+    onOpenAnalytics: () -> Unit
+) {
     val active = state.recurring.filter { it.active }
     val total = active.sumOf { (it.amountPaise * Frequency.monthlyMultiplier(it.frequency)).toLong() }
 
@@ -224,6 +248,10 @@ private fun SubscriptionsTab(state: MoreUiState, vm: MoreViewModel, onEdit: (Rec
             }
         }
 
+        item {
+            AnalyticsTeaser(onOpenAnalytics)
+        }
+
         if (state.recurring.isEmpty()) {
             item {
                 EmptyState(
@@ -236,6 +264,51 @@ private fun SubscriptionsTab(state: MoreUiState, vm: MoreViewModel, onEdit: (Rec
             itemsIndexed(state.recurring) { _, charge ->
                 RecurringRow(charge = charge, currency = state.currency, vm = vm, onEdit = { onEdit(charge) })
             }
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsTeaser(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Insights,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Analytics dashboard",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = "Donut, bars, trends — see your money visually.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                )
+            }
+            Text(
+                text = "Open →",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
@@ -266,8 +339,17 @@ private fun RecurringRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val meta = buildString {
+                    append(Frequency.label(charge.frequency))
+                    append(" · ")
+                    append(Categories.label(charge.categoryId))
+                    if (charge.autoAdd && charge.nextDueEpochDay != null) {
+                        append(" · ⚡ auto-adds ")
+                        append(TimeUtil.dayHeader(charge.nextDueEpochDay!!))
+                    }
+                }
                 Text(
-                    text = "${Frequency.label(charge.frequency)} · ${Categories.label(charge.categoryId)}",
+                    text = meta,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -289,7 +371,12 @@ private fun RecurringRow(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun RecurringSheet(vm: MoreViewModel, editing: RecurringCharge?, onClose: () -> Unit) {
+private fun RecurringSheet(
+    vm: MoreViewModel,
+    editing: RecurringCharge?,
+    accounts: List<Account>,
+    onClose: () -> Unit
+) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember { mutableStateOf(editing?.title ?: "") }
     var amount by remember { mutableStateOf(if (editing != null) Money.toInput(editing.amountPaise) else "") }
@@ -297,6 +384,16 @@ private fun RecurringSheet(vm: MoreViewModel, editing: RecurringCharge?, onClose
     var categoryId by remember { mutableStateOf(editing?.categoryId ?: Categories.SUBSCRIPTIONS) }
     var emoji by remember { mutableStateOf(editing?.iconEmoji ?: "🔁") }
     var active by remember { mutableStateOf(editing?.active ?: true) }
+    var autoAdd by remember { mutableStateOf(editing?.autoAdd ?: false) }
+    var accountId by remember {
+        mutableStateOf(editing?.accountId ?: accounts.firstOrNull()?.id)
+    }
+    var nextDue by remember {
+        mutableStateOf(
+            editing?.nextDueEpochDay?.let { TimeUtil.fromEpochDay(it) } ?: TimeUtil.today()
+        )
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     val canSave = title.isNotBlank() && Money.fromInput(amount) > 0
 
@@ -330,17 +427,15 @@ private fun RecurringSheet(vm: MoreViewModel, editing: RecurringCharge?, onClose
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { v -> amount = v.filter { it.isDigit() || it == '.' }.take(12) },
-                    label = { Text("Amount") },
-                    prefix = { Text(Money.symbol(vm.currencyNow)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            OutlinedTextField(
+                value = amount,
+                onValueChange = { v -> amount = v.filter { it.isDigit() || it == '.' }.take(12) },
+                label = { Text("Amount") },
+                prefix = { Text(Money.symbol(vm.currencyNow)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Text("Frequency", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -379,6 +474,82 @@ private fun RecurringSheet(vm: MoreViewModel, editing: RecurringCharge?, onClose
                 Switch(checked = active, onCheckedChange = { active = it })
             }
 
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("⚡ Auto-add when due", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (autoAdd) "Kosh posts this charge to your transactions automatically"
+                        else "Only track it — Kosh won't create transactions",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = autoAdd, onCheckedChange = { autoAdd = it })
+            }
+
+            if (autoAdd) {
+                Text(
+                    text = "Post to account",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (accounts.isEmpty()) {
+                    Text(
+                        text = "No accounts yet — add one under Net Worth, or leave unassigned.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = accountId == null,
+                            onClick = { accountId = null },
+                            label = { Text("No account") }
+                        )
+                        accounts.forEach { acc ->
+                            FilterChip(
+                                selected = accountId == acc.id,
+                                onClick = { accountId = acc.id },
+                                label = { Text("${acc.iconEmoji} ${acc.name}") }
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { showDatePicker = true }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.CalendarToday,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "Next charge: ${TimeUtil.fullDate(TimeUtil.epochDay(nextDue))}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "Change",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
             Button(
                 onClick = {
                     vm.saveRecurring(
@@ -388,7 +559,10 @@ private fun RecurringSheet(vm: MoreViewModel, editing: RecurringCharge?, onClose
                         frequency = frequency,
                         categoryId = categoryId,
                         emoji = emoji,
-                        active = active
+                        active = active,
+                        autoAdd = autoAdd,
+                        accountId = accountId,
+                        nextDueEpochDay = if (autoAdd) TimeUtil.epochDay(nextDue) else null
                     )
                     onClose()
                 },
@@ -416,12 +590,32 @@ private fun RecurringSheet(vm: MoreViewModel, editing: RecurringCharge?, onClose
             }
         }
     }
+
+    if (showDatePicker) {
+        val dpState = rememberDatePickerState(
+            initialSelectedDateMillis = TimeUtil.toMillisUtc(nextDue)
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dpState.selectedDateMillis?.let { nextDue = TimeUtil.fromMillisUtc(it) }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = dpState)
+        }
+    }
 }
 
 // ------------------------------------------------------------------ Insights
 
 @Composable
-private fun InsightsTab(state: MoreUiState) {
+private fun InsightsTab(state: MoreUiState, onOpenAnalytics: () -> Unit) {
     val insights = remember(state) {
         Insights.generate(
             txs = state.transactions,
@@ -443,6 +637,9 @@ private fun InsightsTab(state: MoreUiState) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            AnalyticsTeaser(onOpenAnalytics)
+        }
         item {
             Text(
                 text = "Small findings, quietly compounding.",
@@ -505,27 +702,37 @@ private fun SettingsTab(
     val context = LocalContext.current
     val repo = koshRepository()
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
     var name by remember(state.userName) { mutableStateOf(state.userName) }
     var showErase by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<String?>(null) }
+    var showRestored by remember { mutableStateOf(false) }
+    var showRestoreFailed by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv")
+        ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val txs = repo.allTransactionsNow()
-                val csv = buildString {
-                    appendLine("Date,Title,Category,Amount,Note")
-                    txs.forEach { tx ->
-                        val title = tx.title.replace("\"", "\"\"")
-                        val note = (tx.note ?: "").replace("\"", "\"\"")
-                        appendLine(
-                            "\"${TimeUtil.fullDate(tx.epochDay)}\",\"$title\",\"${Categories.label(tx.categoryId)}\",${tx.amountPaise / 100.0},\"$note\""
-                        )
+                runCatching {
+                    val json = vm.exportBackup()
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
                     }
                 }
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.bufferedWriter(Charsets.UTF_8).use { it.write(csv) }
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        pendingRestore = input.bufferedReader(Charsets.UTF_8).readText()
+                    }
                 }
             }
         }
@@ -611,17 +818,39 @@ private fun SettingsTab(
         item {
             KoshCard {
                 Text(
-                    text = "Your data",
+                    text = "Backup & restore",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Everything lives on this device. No account, no servers, no tracking.",
+                    text = "Your data never leaves this device — but you can back it up to a file, or move it to a new phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = {
+                        exportLauncher.launch(
+                            "kosh-backup-${java.time.LocalDate.now()}.json"
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Back up everything (JSON)")
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Upload, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Restore from backup")
+                }
+                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { exportLauncher.launch("kosh-transactions.csv") },
                     modifier = Modifier.fillMaxWidth()
@@ -646,19 +875,7 @@ private fun SettingsTab(
         }
 
         item {
-            KoshCard {
-                Text(
-                    text = "About Kosh",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Kosh · version 1.0.0\n\"Your money, one calm place.\"\n\nKosh is a local-first money journal: budgets, net worth, subscriptions and insights — all computed on your phone. It is not financial advice.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            AboutCard(uriHandler)
         }
     }
 
@@ -676,6 +893,170 @@ private fun SettingsTab(
             dismissButton = {
                 TextButton(onClick = { showErase = false }) { Text("Cancel") }
             }
+        )
+    }
+
+    if (pendingRestore != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("This replaces all current data on this device with the contents of the backup file. Current data will be lost.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        runCatching {
+                            vm.importBackup(pendingRestore!!)
+                        }.onSuccess {
+                            showRestored = true
+                        }.onFailure {
+                            showRestoreFailed = true
+                        }
+                    }
+                    pendingRestore = null
+                }) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showRestored) {
+        AlertDialog(
+            onDismissRequest = { showRestored = false },
+            title = { Text("Backup restored ✅") },
+            text = { Text("All your data has been restored on this device.") },
+            confirmButton = {
+                TextButton(onClick = { showRestored = false }) { Text("Done") }
+            }
+        )
+    }
+
+    if (showRestoreFailed) {
+        AlertDialog(
+            onDismissRequest = { showRestoreFailed = false },
+            title = { Text("Couldn't restore") },
+            text = { Text("That file doesn't look like a Kosh backup. Nothing was changed.") },
+            confirmButton = {
+                TextButton(onClick = { showRestoreFailed = false }) { Text("OK") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AboutCard(uriHandler: androidx.compose.ui.platform.UriHandler) {
+    KoshCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EmojiBadge("💚", size = 52.dp, background = MaterialTheme.colorScheme.primaryContainer)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = "Kosh",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Your money, one calm place.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(12.dp))
+
+        AboutLine("Version", "1.1.0 (${BuildConfig.VERSION_NAME})")
+        AboutLine("Privacy", "Local-first · no account · no cloud")
+        AboutLine("Data", "100% on this device · never sold")
+
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = "Built & maintained by iamerenyeager3-glitch",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { uriHandler.openUri("https://github.com/iamerenyeager3-glitch") }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Link,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "github.com/iamerenyeager3-glitch",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { uriHandler.openUri("https://github.com/iamerenyeager3-glitch/kosh") }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Link,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Open-source project · github.com/iamerenyeager3-glitch/kosh",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "© 2026 iamerenyeager3-glitch · Kosh is not financial advice.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun AboutLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(76.dp)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

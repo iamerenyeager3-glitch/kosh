@@ -21,6 +21,7 @@ data class HomeUiState(
     val prevMonthPaise: Long = 0,
     val trend: List<Float> = emptyList(),
     val budgets: List<Budget> = emptyList(),
+    val linkedByBudget: Map<Long, Long> = emptyMap(),
     val recent: List<Transaction> = emptyList(),
     val recurring: List<RecurringCharge> = emptyList(),
     val plan: MonthlyPlan? = null,
@@ -66,6 +67,9 @@ class HomeViewModel(private val repo: KoshRepository) : ViewModel() {
             prevMonthPaise = prev,
             trend = trendValues,
             budgets = budgets,
+            linkedByBudget = budgets.associate { b ->
+                b.id to txs.filter { it.budgetId == b.id }.sumOf { kotlin.math.abs(it.amountPaise) }
+            },
             recent = txs.take(6),
             recurring = recurringList.filter { it.active }.take(3),
             plan = plan,

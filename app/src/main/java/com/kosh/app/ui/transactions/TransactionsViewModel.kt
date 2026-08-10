@@ -3,6 +3,7 @@ package com.kosh.app.ui.transactions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kosh.app.data.Account
+import com.kosh.app.data.Budget
 import com.kosh.app.data.KoshRepository
 import com.kosh.app.data.Transaction
 import com.kosh.app.util.TimeUtil
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 data class TxUiState(
     val transactions: List<Transaction> = emptyList(),
     val accounts: List<Account> = emptyList(),
+    val budgets: List<Budget> = emptyList(),
     val currency: String = "INR",
     val query: String = "",
     val categoryFilter: String? = null,
@@ -27,6 +29,7 @@ class TransactionsViewModel(private val repo: KoshRepository) : ViewModel() {
 
     private val query = MutableStateFlow("")
     private val categoryFilter = MutableStateFlow<String?>(null)
+    private val filters = combine(query, categoryFilter) { q, c -> q to c }
 
     private val monthStart = TimeUtil.today().withDayOfMonth(1).toEpochDay()
     private val monthEnd = TimeUtil.today().plusMonths(1).withDayOfMonth(1).minusDays(1).toEpochDay()
@@ -34,10 +37,10 @@ class TransactionsViewModel(private val repo: KoshRepository) : ViewModel() {
     val uiState: StateFlow<TxUiState> = combine(
         repo.observeTransactions(),
         repo.observeAccounts(),
+        repo.observeBudgets(),
         repo.currency,
-        query,
-        categoryFilter
-    ) { txs, accounts, currency, q, cat ->
+        filters
+    ) { txs, accounts, budgets, currency, (q, cat) ->
         val filtered = txs.filter { tx ->
             val matchesQuery = q.isBlank() ||
                 tx.title.contains(q, ignoreCase = true) ||
@@ -49,6 +52,7 @@ class TransactionsViewModel(private val repo: KoshRepository) : ViewModel() {
         TxUiState(
             transactions = filtered,
             accounts = accounts,
+            budgets = budgets,
             currency = currency,
             query = q,
             categoryFilter = cat,
@@ -72,7 +76,8 @@ class TransactionsViewModel(private val repo: KoshRepository) : ViewModel() {
         amountPaise: Long,
         categoryId: String,
         epochDay: Long,
-        note: String?
+        note: String?,
+        budgetId: Long? = null
     ) {
         viewModelScope.launch {
             val existing = if (id != 0L) repo.getTransaction(id) else null
@@ -84,7 +89,8 @@ class TransactionsViewModel(private val repo: KoshRepository) : ViewModel() {
                     amountPaise = amountPaise,
                     categoryId = categoryId,
                     epochDay = epochDay,
-                    note = note?.takeIf { it.isNotBlank() }
+                    note = note?.takeIf { it.isNotBlank() },
+                    budgetId = budgetId
                 )
             )
             // Learn only when the category is new or changed.

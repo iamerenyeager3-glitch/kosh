@@ -33,3 +33,6 @@ sealed class Dest(
         val tabs = listOf(Home, Transactions, Budgets, Accounts, More)
     }
 }
+
+/** Full-screen route for the analytics dashboard. */
+const val ANALYTICS_ROUTE = "analytics"

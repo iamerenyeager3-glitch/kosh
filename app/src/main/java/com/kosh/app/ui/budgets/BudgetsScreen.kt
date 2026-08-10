@@ -29,6 +29,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -122,6 +123,7 @@ fun BudgetsScreen() {
                 itemsIndexed(state.budgets) { _, budget ->
                     PotCard(
                         budget = budget,
+                        linked = state.linkedByBudget[budget.id] ?: 0L,
                         currency = state.currency,
                         onClick = { editing = budget }
                     )
@@ -142,10 +144,15 @@ fun BudgetsScreen() {
     }
 
     if (showAdd) {
-        PotSheet(vm = vm, editing = null, onClose = { showAdd = false })
+        PotSheet(vm = vm, editing = null, linked = 0L, onClose = { showAdd = false })
     }
-    if (editing != null) {
-        PotSheet(vm = vm, editing = editing, onClose = { editing = null })
+    editing?.let { edit ->
+        PotSheet(
+            vm = vm,
+            editing = edit,
+            linked = state.linkedByBudget[edit.id] ?: 0L,
+            onClose = { editing = null }
+        )
     }
     if (showPlan) {
         PlanDialog(vm = vm, state = state, onClose = { showPlan = false })
@@ -212,8 +219,9 @@ private fun PlanMiniRow(
 }
 
 @Composable
-private fun PotCard(budget: Budget, currency: String, onClick: () -> Unit) {
-    val progress = if (budget.targetPaise > 0) budget.savedPaise.toFloat() / budget.targetPaise else 0f
+private fun PotCard(budget: Budget, linked: Long, currency: String, onClick: () -> Unit) {
+    val total = budget.savedPaise + linked
+    val progress = if (budget.targetPaise > 0) total.toFloat() / budget.targetPaise else 0f
     KoshCard(
         contentPadding = PaddingValues(14.dp),
         modifier = Modifier.clickable(onClick = onClick)
@@ -234,7 +242,13 @@ private fun PotCard(budget: Budget, currency: String, onClick: () -> Unit) {
                 KProgress(progress = progress, color = MaterialTheme.colorScheme.primary, height = 7.dp)
                 Spacer(Modifier.height(5.dp))
                 Text(
-                    text = "${Money.format(budget.savedPaise, currency)} of ${Money.format(budget.targetPaise, currency)}",
+                    text = buildString {
+                        append(Money.format(budget.savedPaise, currency))
+                        append(" saved")
+                        if (linked > 0) append(" · ${Money.format(linked, currency)} linked")
+                        append(" of ")
+                        append(Money.format(budget.targetPaise, currency))
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -252,7 +266,7 @@ private fun PotCard(budget: Budget, currency: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun PotSheet(vm: BudgetsViewModel, editing: Budget?, onClose: () -> Unit) {
+private fun PotSheet(vm: BudgetsViewModel, editing: Budget?, linked: Long, onClose: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember { mutableStateOf(editing?.name ?: "") }
     var emoji by remember { mutableStateOf(editing?.iconEmoji ?: "🎯") }
@@ -314,6 +328,21 @@ private fun PotSheet(vm: BudgetsViewModel, editing: Budget?, onClose: () -> Unit
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            if (editing != null && linked > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "🔗 ${Money.format(linked, vm.currencyNow)} already counts toward this pot from linked transactions. Link more when adding a transaction.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
             }
 
             Button(

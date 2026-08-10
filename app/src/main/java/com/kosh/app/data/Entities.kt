@@ -63,6 +63,7 @@ data class Transaction(
     val categoryId: String = Categories.OTHER,
     val epochDay: Long,
     val note: String? = null,
+    val budgetId: Long? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -76,7 +77,9 @@ data class RecurringCharge(
     val categoryId: String = Categories.SUBSCRIPTIONS,
     val iconEmoji: String = "🔁",
     val active: Boolean = true,
-    val nextDueEpochDay: Long? = null
+    val nextDueEpochDay: Long? = null,
+    val autoAdd: Boolean = false,
+    val accountId: Long? = null
 )
 
 object Frequency {

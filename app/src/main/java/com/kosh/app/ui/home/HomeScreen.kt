@@ -44,6 +44,7 @@ import com.kosh.app.data.Budget
 import com.kosh.app.data.Frequency
 import com.kosh.app.data.KoshRepository
 import com.kosh.app.data.RecurringCharge
+import com.kosh.app.ui.ANALYTICS_ROUTE
 import com.kosh.app.ui.Dest
 import com.kosh.app.ui.components.ColSpacer
 import com.kosh.app.ui.components.EmojiBadge
@@ -81,6 +82,8 @@ fun HomeScreen(navController: NavController) {
 
             item { AskCard { navController.navigate(Dest.Ask.route) } }
 
+            item { AnalyticsCard { navController.navigate(ANALYTICS_ROUTE) } }
+
             if (state.plan.hasAnyTarget()) {
                 item { MonthlyPlanCard(state) }
             } else {
@@ -102,7 +105,11 @@ fun HomeScreen(navController: NavController) {
                 }
             } else {
                 itemsIndexed(state.budgets.take(3)) { _, budget ->
-                    PotRow(budget, state.currency)
+                    PotRow(
+                        budget = budget,
+                        linked = state.linkedByBudget[budget.id] ?: 0L,
+                        currency = state.currency
+                    )
                 }
             }
 
@@ -302,6 +309,50 @@ private fun AskCard(onClick: () -> Unit) {
 }
 
 @Composable
+private fun AnalyticsCard(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("📊", fontSize = 22.sp, modifier = Modifier.padding(9.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Analytics",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Charts & dashboards — where it goes, what it does.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun MonthlyPlanCard(state: HomeUiState) {
     val plan = state.plan ?: return
     androidx.compose.foundation.layout.Column {
@@ -415,8 +466,9 @@ private fun PlanCta(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PotRow(budget: Budget, currency: String) {
-    val progress = if (budget.targetPaise > 0) budget.savedPaise.toFloat() / budget.targetPaise else 0f
+private fun PotRow(budget: Budget, linked: Long, currency: String) {
+    val total = budget.savedPaise + linked
+    val progress = if (budget.targetPaise > 0) total.toFloat() / budget.targetPaise else 0f
     Row(verticalAlignment = Alignment.CenterVertically) {
         EmojiBadge(emoji = budget.iconEmoji, size = 44.dp)
         Spacer(Modifier.width(12.dp))
@@ -433,7 +485,13 @@ private fun PotRow(budget: Budget, currency: String) {
             KProgress(progress = progress, color = MaterialTheme.colorScheme.primary, height = 6.dp)
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "${Money.format(budget.savedPaise, currency)} / ${Money.format(budget.targetPaise, currency)}",
+                text = buildString {
+                    append(Money.format(budget.savedPaise, currency))
+                    append(" saved")
+                    if (linked > 0) append(" · ${Money.format(linked, currency)} linked")
+                    append(" / ")
+                    append(Money.format(budget.targetPaise, currency))
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
