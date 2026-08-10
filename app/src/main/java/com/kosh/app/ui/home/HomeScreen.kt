@@ -50,6 +50,7 @@ import com.kosh.app.ui.Dest
 import com.kosh.app.ui.components.AmbientGlow
 import com.kosh.app.ui.components.AnimatedMoney
 import com.kosh.app.ui.components.EmojiBadge
+import com.kosh.app.ui.components.ScaleIn
 import com.kosh.app.ui.components.EmptyState
 import com.kosh.app.ui.components.KProgress
 import com.kosh.app.ui.components.SectionHeader
@@ -81,26 +82,29 @@ fun HomeScreen(navController: NavController) {
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlanceTile(
-                        label = "Spent",
-                        value = Money.compact(state.monthExpense, state.currency),
-                        modifier = Modifier.weight(1f)
-                    )
-                    GlanceTile(
-                        label = "Saved",
-                        value = Money.compact(
-                            (state.monthIncome - state.monthExpense).coerceAtLeast(0),
-                            state.currency
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    GlanceTile(
-                        label = "Rate",
-                        value = if (state.monthIncome > 0) {
-                            "${(((state.monthIncome - state.monthExpense).toDouble() / state.monthIncome) * 100).toInt().coerceIn(-99, 99)}%"
-                        } else "—",
-                        modifier = Modifier.weight(1f)
-                    )
+                    ScaleIn(delayMs = 60, modifier = Modifier.weight(1f)) {
+                        GlanceTile(
+                            label = "Spent",
+                            value = Money.compact(state.monthExpense, state.currency)
+                        )
+                    }
+                    ScaleIn(delayMs = 120, modifier = Modifier.weight(1f)) {
+                        GlanceTile(
+                            label = "Saved",
+                            value = Money.compact(
+                                (state.monthIncome - state.monthExpense).coerceAtLeast(0),
+                                state.currency
+                            )
+                        )
+                    }
+                    ScaleIn(delayMs = 180, modifier = Modifier.weight(1f)) {
+                        GlanceTile(
+                            label = "Rate",
+                            value = if (state.monthIncome > 0) {
+                                "${(((state.monthIncome - state.monthExpense).toDouble() / state.monthIncome) * 100).toInt().coerceIn(-99, 99)}%"
+                            } else "—"
+                        )
+                    }
                 }
             }
 
@@ -234,12 +238,13 @@ private fun NetWorthCard(state: HomeUiState) {
     val pct = if (state.prevMonthPaise > 0) delta.toDouble() / state.prevMonthPaise * 100.0 else null
     val up = delta >= 0
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
-        shadowElevation = 4.dp
-    ) {
+    ScaleIn {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = Color.Transparent,
+            shadowElevation = 4.dp
+        ) {
         val heroFrom = MaterialTheme.colorScheme.primary
         val heroTo = lerp(heroFrom, Color.Black, 0.3f)
         Box(
@@ -299,6 +304,7 @@ private fun NetWorthCard(state: HomeUiState) {
                 }
             }
         }
+    }
     }
 }
 

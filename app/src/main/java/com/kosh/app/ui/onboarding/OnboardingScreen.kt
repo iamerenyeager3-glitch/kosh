@@ -1,5 +1,13 @@
 package com.kosh.app.ui.onboarding
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -139,9 +148,16 @@ fun OnboardingScreen() {
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(STEP_COUNT) { i ->
+                        val active = i == step
+                        val scale by animateFloatAsState(
+                            targetValue = if (active) 1.25f else 1f,
+                            animationSpec = tween(250),
+                            label = "dotScale"
+                        )
                         Box(
                             Modifier
                                 .size(8.dp)
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
                                 .clip(CircleShape)
                                 .background(
                                     if (i <= step) MaterialTheme.colorScheme.primary
@@ -152,14 +168,20 @@ fun OnboardingScreen() {
                 }
             }
 
-            Column(
-                Modifier
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 28.dp)
-            ) {
-                when (step) {
+                    .padding(vertical = 28.dp),
+                transitionSpec = {
+                    (scaleIn(initialScale = 0.94f, animationSpec = tween(280)) + fadeIn(animationSpec = tween(280)))
+                        .togetherWith(scaleOut(targetScale = 0.97f, animationSpec = tween(200)) + fadeOut(animationSpec = tween(160)))
+                },
+                label = "onboardingStep"
+            ) { s ->
+                when (s) {
                     0 -> WelcomeStep()
                     1 -> NameStep(name) { name = it }
                     2 -> CurrencyStep(currency) { currency = it }
@@ -287,7 +309,7 @@ private fun NameStep(name: String, onName: (String) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "What should we call you?",
+            text = "What's your name?",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -295,7 +317,7 @@ private fun NameStep(name: String, onName: (String) -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Kosh uses it in greetings. You can change it later in Settings.",
+            text = "Kosh greets you with it. Optional.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -399,7 +421,7 @@ private fun TargetsStep(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Monthly targets (optional)",
+            text = "Your monthly numbers",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -407,17 +429,17 @@ private fun TargetsStep(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Kosh compares your real numbers against these each month. You can set them later.",
+            text = "Rough figures are fine — you can edit them anytime.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(24.dp))
-        TargetField(income, onIncome, "Income target", currency)
+        TargetField(income, onIncome, "Monthly income", currency, "e.g. 50,000")
         Spacer(Modifier.height(10.dp))
-        TargetField(expense, onExpense, "Expense target", currency)
+        TargetField(expense, onExpense, "Spending limit", currency, "e.g. 30,000")
         Spacer(Modifier.height(10.dp))
-        TargetField(savings, onSavings, "Savings target", currency)
+        TargetField(savings, onSavings, "Savings goal", currency, "e.g. 10,000")
     }
 }
 
@@ -426,12 +448,14 @@ private fun TargetField(
     value: String,
     onValue: (String) -> Unit,
     label: String,
-    currency: String
+    currency: String,
+    placeholder: String
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = { v -> onValue(v.filter { it.isDigit() || it == '.' }.take(12)) },
         label = { Text(label) },
+        placeholder = { Text(placeholder) },
         prefix = { Text(Money.symbol(currency)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         singleLine = true,
@@ -461,7 +485,7 @@ private fun AccountStep(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Add your first account (optional)",
+            text = "Where does your money live?",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -469,7 +493,7 @@ private fun AccountStep(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "A quick start for your net worth. Add more anytime under Net Worth.",
+            text = "Add one account to start your net worth. Optional.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kosh.app.util.Money
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The standard rounded card used across Kosh. Press it for tactile scale feedback. */
 @Composable
@@ -245,6 +247,34 @@ fun AmbientGlow(modifier: Modifier = Modifier) {
                     )
                 )
         )
+    }
+}
+
+/**
+ * Soft entrance: scales in from 94% while fading to full opacity.
+ * Use on heroes, tiles and sheet content for a modern "settle-in" feel.
+ */
+@Composable
+fun ScaleIn(
+    modifier: Modifier = Modifier,
+    delayMs: Int = 0,
+    content: @Composable () -> Unit
+) {
+    val scale = remember { Animatable(0.94f) }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMs > 0) delay(delayMs.toLong())
+        launch { scale.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+        launch { alpha.animateTo(1f, tween(320)) }
+    }
+    Box(
+        modifier = modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+            this.alpha = alpha.value
+        }
+    ) {
+        content()
     }
 }
 

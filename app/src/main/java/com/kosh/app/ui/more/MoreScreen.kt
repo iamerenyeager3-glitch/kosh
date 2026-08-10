@@ -693,6 +693,7 @@ private fun InsightsTab(state: MoreUiState, onOpenAnalytics: () -> Unit) {
 // ------------------------------------------------------------------ Settings
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun SettingsTab(
     state: MoreUiState,
     vm: MoreViewModel,
@@ -784,7 +785,7 @@ private fun SettingsTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("INR", "USD", "EUR", "GBP").forEach { code ->
                         FilterChip(
                             selected = state.currency == code,
@@ -810,7 +811,7 @@ private fun SettingsTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "Auto", "light" to "Light", "dark" to "Dark").forEach { (key, label) ->
                         FilterChip(
                             selected = themeMode == key,
@@ -826,7 +827,7 @@ private fun SettingsTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Accent.entries.forEach { accent ->
                         FilterChip(
                             selected = accentKey == accent.key,

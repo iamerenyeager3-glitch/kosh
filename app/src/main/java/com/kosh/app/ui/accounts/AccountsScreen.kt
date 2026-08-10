@@ -59,6 +59,7 @@ import com.kosh.app.data.KoshRepository
 import com.kosh.app.ui.components.EmojiBadge
 import com.kosh.app.ui.components.AnimatedMoney
 import com.kosh.app.ui.components.EmptyState
+import com.kosh.app.ui.components.ScaleIn
 import com.kosh.app.ui.components.KoshCard
 import com.kosh.app.ui.components.TrendChart
 import com.kosh.app.ui.koshRepository
@@ -165,12 +166,13 @@ private fun NetWorthHero(state: AccountsUiState) {
         }.getOrDefault(s.monthKey)
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.Transparent,
-        shadowElevation = 3.dp
-    ) {
+    ScaleIn {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.Transparent,
+            shadowElevation = 3.dp
+        ) {
         val heroFrom = MaterialTheme.colorScheme.primary
         val heroTo = androidx.compose.ui.graphics.lerp(heroFrom, Color.Black, 0.28f)
         Box(
@@ -216,6 +218,7 @@ private fun NetWorthHero(state: AccountsUiState) {
                 }
             }
         }
+    }
     }
 }
 

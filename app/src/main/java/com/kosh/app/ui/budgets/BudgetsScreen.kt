@@ -392,13 +392,13 @@ fun PlanDialog(vm: BudgetsViewModel, state: BudgetsUiState, onClose: () -> Unit)
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Monthly targets") },
+        title = { Text("Monthly numbers") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = income,
                     onValueChange = { income = it },
-                    label = { Text("Income target") },
+                    label = { Text("Monthly income") },
                     prefix = { Text(Money.symbol(currency)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -407,7 +407,7 @@ fun PlanDialog(vm: BudgetsViewModel, state: BudgetsUiState, onClose: () -> Unit)
                 OutlinedTextField(
                     value = expense,
                     onValueChange = { expense = it },
-                    label = { Text("Expense target") },
+                    label = { Text("Spending limit") },
                     prefix = { Text(Money.symbol(currency)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -416,7 +416,7 @@ fun PlanDialog(vm: BudgetsViewModel, state: BudgetsUiState, onClose: () -> Unit)
                 OutlinedTextField(
                     value = savings,
                     onValueChange = { savings = it },
-                    label = { Text("Savings target") },
+                    label = { Text("Savings goal") },
                     prefix = { Text(Money.symbol(currency)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
